@@ -1,0 +1,368 @@
+
+/* Main application layout */
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg-color);
+}
+
+/* Sidebar */
+.sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border-color);
+  padding: 25px 15px;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.sidebar-logo {
+  color: var(--primary);
+  font-size: 26px;
+  margin-bottom: 40px;
+  padding-left: 12px;
+}
+.sidebar {
+  transition: width 0.3s ease, padding 0.3s ease;
+}
+
+.sidebar:not(.open) {
+  width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  overflow: hidden;
+  border: none;
+}
+
+.menu-heading {
+  color: var(--secondary-text);
+  font-size: 12px;
+  font-weight: bold;
+  margin: 15px 12px;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-color);
+  text-align: left;
+  font-size: 15px;
+}
+
+.sidebar-link:hover,
+.sidebar-link.active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* Main content */
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Top header */
+.topbar {
+  height: 70px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px;
+}
+
+.menu-toggle {
+  font-size: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.theme-toggle {
+  border: 1px solid var(--border-color);
+  background: var(--card-bg);
+  color: var(--text-color);
+  border-radius: 8px;
+  padding: 9px 14px;
+}
+
+.page-content {
+  padding: 30px;
+}
+
+.sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 99;
+  }
+
+  .page-content {
+    padding: 20px;
+  }
+}
+
+/* Profile Page */
+.profile-page h1 {
+  color: var(--text-color);
+  margin-bottom: 10px;
+}
+
+.profile-subtitle {
+  color: var(--secondary-text);
+  margin-bottom: 30px;
+}
+
+.profile-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 30px;
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.profile-avatar {
+  width: 85px;
+  height: 85px;
+  border-radius: 50%;
+  background: #dbeafe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  margin: 0 auto 15px;
+}
+
+.profile-card h2 {
+  color: var(--text-color);
+  margin-bottom: 8px;
+}
+
+.profile-card p {
+  color: var(--secondary-text);
+}
+
+.profile-details {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 25px;
+  margin-bottom: 20px;
+}
+
+.profile-details h3 {
+  color: var(--primary);
+  margin-bottom: 25px;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 25px;
+}
+
+.profile-grid label {
+  color: var(--secondary-text);
+  font-size: 13px;
+}
+
+.profile-grid p {
+  color: var(--text-color);
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Home Dashboard */
+
+.home-page {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.welcome-section h1 {
+  color: var(--text-color);
+  font-size: 28px;
+  margin-bottom: 12px;
+}
+
+.welcome-section p {
+  color: var(--secondary-text);
+  line-height: 1.6;
+}
+
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.dashboard-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 25px;
+  transition: transform 0.2s;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-4px);
+}
+
+.dashboard-card span {
+  font-size: 28px;
+}
+
+.dashboard-card h2 {
+  color: var(--text-color);
+  font-size: 19px;
+  margin: 15px 0 10px;
+}
+
+.dashboard-card p {
+  color: var(--secondary-text);
+  line-height: 1.5;
+}
+
+.dashboard-section {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 25px;
+}
+
+.dashboard-section h2 {
+  color: var(--text-color);
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+
+.dashboard-section p {
+  color: var(--secondary-text);
+}
+
+@media (max-width: 600px) {
+  .dashboard-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Explore Exams Page */
+
+.explore-page h1 {
+  color: var(--text-color);
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.explore-page > p {
+  color: var(--secondary-text);
+  margin-bottom: 25px;
+}
+
+.exam-search {
+  width: 100%;
+  max-width: 500px;
+  padding: 13px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--card-bg);
+  color: var(--text-color);
+  font-size: 15px;
+  margin-bottom: 30px;
+  outline: none;
+}
+
+.exam-search:focus {
+  border-color: var(--primary);
+}
+
+.exam-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.exam-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 25px;
+  transition: transform 0.2s;
+}
+
+.exam-card:hover {
+  transform: translateY(-4px);
+}
+
+.exam-card h2 {
+  color: var(--primary);
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.exam-card p {
+  color: var(--secondary-text);
+  margin-bottom: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.exam-card strong {
+  color: var(--text-color);
+}
+
+.error-message {
+  color: #ef4444;
+}
+
+@media (max-width: 700px) {
+  .exam-grid {
+    grid-template-columns: 1fr;
+  }
+}
