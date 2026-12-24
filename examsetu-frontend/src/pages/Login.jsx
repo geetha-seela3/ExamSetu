@@ -17,7 +17,7 @@ function Login({ onLogin, onNavigateToRegister }) {
       const user = await loginUser({ email, password });
       onLogin(user);
     } catch (err) {
-      setError(err.message || "Login failed");
+      setError(err.message || "Login failed. User not registered. Please register first.");
     } finally {
       setLoading(false);
     }

@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -37,19 +39,26 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
+    // LOGIN
     public Map<String, Object> login(LoginRequest request) {
 
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() ->
-                        new RuntimeException("Email not registered"));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "User not registered. Please register first."
+                        )
+                );
 
         if (!passwordEncoder.matches(
                 request.getPassword(), user.getPassword())) {
 
-            throw new RuntimeException("Invalid password");
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Incorrect password. Please try again."
+            );
         }
 
-        // Create Spring Security user details
         UserDetails userDetails =
                 org.springframework.security.core.userdetails.User
                         .withUsername(user.getEmail())
@@ -57,10 +66,8 @@ public class AuthService {
                         .authorities("ROLE_" + user.getRole())
                         .build();
 
-        // Generate JWT token
         String token = jwtService.generateToken(userDetails);
 
-        // Return existing response fields along with JWT
         return Map.of(
                 "message", "Login successful",
                 "userId", user.getId(),
@@ -70,14 +77,18 @@ public class AuthService {
         );
     }
 
+    // REGISTER
     @Transactional
     public String register(RegisterRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already registered");
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "User already exists. Please log in."
+            );
         }
 
-        // Create user account
         User user = new User();
 
         user.setFullName(request.getFullName());
@@ -109,6 +120,6 @@ public class AuthService {
 
         profileRepository.save(profile);
 
-        return "Registration successful";
+        return "Registration successful! Please log in.";
     }
 }

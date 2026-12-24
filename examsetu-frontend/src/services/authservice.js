@@ -1,6 +1,23 @@
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api/auth`;
 
+// Extract a readable error message from the backend
+async function getErrorMessage(response, fallback) {
+  const text = await response.text();
+
+  try {
+    const result = JSON.parse(text);
+    return (
+      result.message ||
+      result.detail ||
+      result.title ||
+      fallback
+    );
+  } catch {
+    return text || fallback;
+  }
+}
+
 // Register user
 export async function registerUser(userData) {
   const response = await fetch(`${API_URL}/register`, {
@@ -11,13 +28,13 @@ export async function registerUser(userData) {
     body: JSON.stringify(userData),
   });
 
-  const result = await response.text();
-
   if (!response.ok) {
-    throw new Error(result || "Registration failed");
+    throw new Error(
+      await getErrorMessage(response, "Registration failed")
+    );
   }
 
-  return result;
+  return response.text();
 }
 
 // Login user
@@ -30,11 +47,13 @@ export async function loginUser(loginData) {
     body: JSON.stringify(loginData),
   });
 
-  const result = await response.json();
-
   if (!response.ok) {
-    throw new Error(result.message || "Login failed");
+    throw new Error(
+      await getErrorMessage(response, "Login failed")
+    );
   }
+
+  const result = await response.json();
 
   // Store JWT token after successful login
   localStorage.setItem("token", result.token);
@@ -66,4 +85,3 @@ export async function authenticatedFetch(url, options = {}) {
 export function logoutUser() {
   localStorage.removeItem("token");
 }
-

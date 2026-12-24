@@ -67,7 +67,7 @@ function Register({ onNavigateToLogin }) {
         nationality: "Indian"
       });
     } catch (err) {
-      setError(err.message || "Registration failed");
+      setError(err.message || "Registration failed. User already exists. Please login.");
     } finally {
       setLoading(false);
     }
