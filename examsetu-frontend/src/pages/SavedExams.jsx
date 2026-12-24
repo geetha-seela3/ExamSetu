@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "../services/authservice";
 
-const BASE_URL = "http://localhost:8080/api";
+const BASE_URL = `${import.meta.env.VITE_API_URL}/api`;
 
 function SavedExams({ userId }) {
   const [savedExams, setSavedExams] = useState([]);
@@ -112,3 +112,4 @@ function SavedExams({ userId }) {
 }
 
 export default SavedExams;
+

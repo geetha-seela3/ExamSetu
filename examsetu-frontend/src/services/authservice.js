@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:8080/api/auth";
+const API_URL = `${import.meta.env.VITE_API_URL}/api/auth`;
 
 // Register user
 export async function registerUser(userData) {
@@ -66,3 +66,4 @@ export async function authenticatedFetch(url, options = {}) {
 export function logoutUser() {
   localStorage.removeItem("token");
 }
+

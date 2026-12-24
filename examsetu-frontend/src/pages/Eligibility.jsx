@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { authenticatedFetch } from "../services/authservice";
 
-const BASE_URL = "http://localhost:8080/api";
+const BASE_URL = `${import.meta.env.VITE_API_URL}/api`;
 const STUDENT_EMAIL = "newstudent@gmail.com";
 
 // Calculate student's age
@@ -390,3 +390,4 @@ function Eligibility() {
 }
 
 export default Eligibility;
+

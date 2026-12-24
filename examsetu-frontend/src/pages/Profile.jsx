@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { authenticatedFetch } from "../services/authservice";
 import "./Profile.css";
 
-const API_URL = "http://localhost:8080/api/profile";
+const API_URL = `${import.meta.env.VITE_API_URL}/api/profile`;
 
 const emptyProfile = {
   dateOfBirth: "",
@@ -530,3 +530,4 @@ function Profile({ userEmail }) {
 }
 
 export default Profile;
+
