@@ -1,13 +1,10 @@
-
 package com.example.examsetu_backend.service;
 
 import com.example.examsetu_backend.entity.Exam;
 import com.example.examsetu_backend.entity.ExamNotification;
-import com.example.examsetu_backend.entity.User;
 
 import com.example.examsetu_backend.repository.ExamRepository;
 import com.example.examsetu_backend.repository.ExamNotificationRepository;
-import com.example.examsetu_backend.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -17,24 +14,13 @@ public class ExamNotificationService {
 
     private final ExamNotificationRepository notificationRepository;
     private final ExamRepository examRepository;
-    private final UserRepository userRepository;
 
     public ExamNotificationService(
             ExamNotificationRepository notificationRepository,
-            ExamRepository examRepository,
-            UserRepository userRepository) {
+            ExamRepository examRepository) {
 
         this.notificationRepository = notificationRepository;
         this.examRepository = examRepository;
-        this.userRepository = userRepository;
-    }
-
-    // Check admin role
-    public boolean isAdmin(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return "ADMIN".equalsIgnoreCase(user.getRole());
     }
 
     // Add notification

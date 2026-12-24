@@ -1,12 +1,10 @@
-
 package com.example.examsetu_backend.controller;
 
 import com.example.examsetu_backend.entity.ExamEligibility;
 import com.example.examsetu_backend.service.ExamEligibilityService;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -21,27 +19,23 @@ public class ExamEligibilityController {
         this.eligibilityService = eligibilityService;
     }
 
+    // Add eligibility - Admin only
     @PostMapping("/{notificationId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ExamEligibility addEligibility(
             @PathVariable Long notificationId,
-            @RequestParam Long userId,
             @RequestBody ExamEligibility eligibility) {
-
-        if (!eligibilityService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can add eligibility"
-            );
-        }
 
         return eligibilityService.addEligibility(eligibility, notificationId);
     }
 
+    // Get all eligibility criteria
     @GetMapping
     public List<ExamEligibility> getAllEligibility() {
         return eligibilityService.getAllEligibility();
     }
 
+    // Get eligibility by notification
     @GetMapping("/notification/{notificationId}")
     public List<ExamEligibility> getEligibilityByNotification(
             @PathVariable Long notificationId) {

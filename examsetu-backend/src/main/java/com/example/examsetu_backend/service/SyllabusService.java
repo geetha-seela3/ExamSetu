@@ -1,13 +1,10 @@
-
 package com.example.examsetu_backend.service;
 
 import com.example.examsetu_backend.entity.Syllabus;
 import com.example.examsetu_backend.entity.Exam;
-import com.example.examsetu_backend.entity.User;
 
 import com.example.examsetu_backend.repository.SyllabusRepository;
 import com.example.examsetu_backend.repository.ExamRepository;
-import com.example.examsetu_backend.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -17,24 +14,13 @@ public class SyllabusService {
 
     private final SyllabusRepository syllabusRepository;
     private final ExamRepository examRepository;
-    private final UserRepository userRepository;
 
     public SyllabusService(
             SyllabusRepository syllabusRepository,
-            ExamRepository examRepository,
-            UserRepository userRepository) {
+            ExamRepository examRepository) {
 
         this.syllabusRepository = syllabusRepository;
         this.examRepository = examRepository;
-        this.userRepository = userRepository;
-    }
-
-    public boolean isAdmin(Long userId) {
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return "ADMIN".equalsIgnoreCase(user.getRole());
     }
 
     public Syllabus addSyllabus(Long examId, Syllabus syllabus) {

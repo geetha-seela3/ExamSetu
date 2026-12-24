@@ -4,8 +4,7 @@ package com.example.examsetu_backend.controller;
 import com.example.examsetu_backend.entity.Exam;
 import com.example.examsetu_backend.service.ExamService;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,17 +22,8 @@ public class ExamController {
 
     // Add a new exam - Admin only
     @PostMapping
-    public Exam addExam(
-            @RequestBody Exam exam,
-            @RequestParam Long userId) {
-
-        if (!examService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can add exams"
-            );
-        }
-
+    @PreAuthorize("hasRole('ADMIN')")
+    public Exam addExam(@RequestBody Exam exam) {
         return examService.addExam(exam);
     }
 
@@ -55,20 +45,13 @@ public class ExamController {
     public List<Exam> searchExams(@RequestParam String keyword) {
         return examService.searchExams(keyword);
     }
+
     // Update an existing exam - Admin only
-@PutMapping("/{examId}")
-public Exam updateExam(
-        @PathVariable Long examId,
-        @RequestBody Exam exam,
-        @RequestParam Long userId) {
-
-    if (!examService.isAdmin(userId)) {
-        throw new ResponseStatusException(
-                HttpStatus.FORBIDDEN,
-                "Only admins can update exams"
-        );
+    @PutMapping("/{examId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Exam updateExam(
+            @PathVariable Long examId,
+            @RequestBody Exam exam) {
+        return examService.updateExam(examId, exam);
     }
-
-    return examService.updateExam(examId, exam);
-}
 }

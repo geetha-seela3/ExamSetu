@@ -7,10 +7,12 @@ import com.example.examsetu_backend.entity.User;
 import com.example.examsetu_backend.entity.UserProfile;
 import com.example.examsetu_backend.repository.UserRepository;
 import com.example.examsetu_backend.repository.UserProfileRepository;
+import com.example.examsetu_backend.security.JwtService;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDate;
 import java.util.Map;
@@ -20,32 +22,51 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final UserProfileRepository profileRepository;
+    private final JwtService jwtService;
 
     private final BCryptPasswordEncoder passwordEncoder =
             new BCryptPasswordEncoder();
 
     public AuthService(
             UserRepository userRepository,
-            UserProfileRepository profileRepository) {
+            UserProfileRepository profileRepository,
+            JwtService jwtService) {
 
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
+        this.jwtService = jwtService;
     }
 
     public Map<String, Object> login(LoginRequest request) {
 
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Email not registered"));
+                .orElseThrow(() ->
+                        new RuntimeException("Email not registered"));
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(
+                request.getPassword(), user.getPassword())) {
+
             throw new RuntimeException("Invalid password");
         }
 
+        // Create Spring Security user details
+        UserDetails userDetails =
+                org.springframework.security.core.userdetails.User
+                        .withUsername(user.getEmail())
+                        .password(user.getPassword())
+                        .authorities("ROLE_" + user.getRole())
+                        .build();
+
+        // Generate JWT token
+        String token = jwtService.generateToken(userDetails);
+
+        // Return existing response fields along with JWT
         return Map.of(
                 "message", "Login successful",
                 "userId", user.getId(),
                 "email", user.getEmail(),
-                "role", user.getRole()
+                "role", user.getRole(),
+                "token", token
         );
     }
 
@@ -73,6 +94,7 @@ public class AuthService {
 
         if (request.getDateOfBirth() != null &&
                 !request.getDateOfBirth().isBlank()) {
+
             profile.setDateOfBirth(
                     LocalDate.parse(request.getDateOfBirth())
             );

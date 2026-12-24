@@ -1,11 +1,12 @@
 
 package com.example.examsetu_backend.controller;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+
 import com.example.examsetu_backend.entity.ExamCategory;
 import com.example.examsetu_backend.service.ExamCategoryService;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 @RestController
@@ -19,21 +20,16 @@ public class ExamCategoryController {
         this.categoryService = categoryService;
     }
 
+    // Add category - Admin only
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ExamCategory addCategory(
-            @RequestBody ExamCategory category,
-            @RequestParam Long userId) {
-
-        if (!categoryService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can add categories"
-            );
-        }
+            @RequestBody ExamCategory category) {
 
         return categoryService.addCategory(category);
     }
 
+    // Get all categories - Public to authenticated users
     @GetMapping
     public List<ExamCategory> getAllCategories() {
         return categoryService.getAllCategories();

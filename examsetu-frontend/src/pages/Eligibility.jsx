@@ -1,9 +1,11 @@
 
 import { useEffect, useState } from "react";
+import { authenticatedFetch } from "../services/authservice";
 
 const BASE_URL = "http://localhost:8080/api";
 const STUDENT_EMAIL = "newstudent@gmail.com";
 
+// Calculate student's age
 function calculateAge(dateOfBirth) {
   if (!dateOfBirth) return null;
 
@@ -22,6 +24,7 @@ function calculateAge(dateOfBirth) {
   return age;
 }
 
+// Check qualification
 function checkQualification(profileQualification, requiredQualification) {
   if (!requiredQualification) return true;
 
@@ -51,11 +54,11 @@ function checkQualification(profileQualification, requiredQualification) {
   return false;
 }
 
+// Check eligibility
 function checkEligibility(profile, requirement) {
   const reasons = [];
   const age = calculateAge(profile.dateOfBirth);
 
-  // Qualification check
   const qualificationMatch = checkQualification(
     profile.qualification,
     requirement.qualification
@@ -65,7 +68,6 @@ function checkEligibility(profile, requirement) {
     reasons.push("Qualification does not match");
   }
 
-  // Engineering branch check
   const branchRequirement = requirement.eligibleBranches
     ?.toLowerCase()
     .trim();
@@ -87,7 +89,6 @@ function checkEligibility(profile, requirement) {
     reasons.push("Engineering branch does not match");
   }
 
-  // Age check
   const ageMatch =
     age !== null &&
     (requirement.minimumAge == null ||
@@ -99,7 +100,6 @@ function checkEligibility(profile, requirement) {
     reasons.push("Age requirement is not satisfied");
   }
 
-  // Nationality check
   const nationalityMatch =
     !requirement.nationality ||
     profile.nationality?.toLowerCase().trim() ===
@@ -116,6 +116,59 @@ function checkEligibility(profile, requirement) {
   };
 }
 
+// Check whether the application deadline has not passed
+function isNotificationActive(notification) {
+  const deadline = notification.applicationEndDate;
+
+  // Keep notifications without a deadline visible
+  if (!deadline) return true;
+
+  // Parse YYYY-MM-DD as a local calendar date
+  const dateParts = deadline.split("-").map(Number);
+
+  if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) {
+    return true;
+  }
+
+  const [year, month, day] = dateParts;
+
+  const deadlineDate = new Date(year, month - 1, day);
+  const today = new Date();
+
+  today.setHours(0, 0, 0, 0);
+
+  return deadlineDate >= today;
+}
+
+// Group notifications belonging to the same exam
+function groupNotificationsByExam(notifications) {
+  const groups = new Map();
+
+  notifications.forEach((notification) => {
+    const examName =
+      notification.exam?.examName ||
+      notification.examName ||
+      "Government Exam";
+
+    const examId =
+      notification.exam?.id ??
+      notification.examId ??
+      examName;
+
+    if (!groups.has(examId)) {
+      groups.set(examId, {
+        examId,
+        examName,
+        notifications: [],
+      });
+    }
+
+    groups.get(examId).notifications.push(notification);
+  });
+
+  return Array.from(groups.values());
+}
+
 function Eligibility() {
   const [profile, setProfile] = useState(null);
   const [notifications, setNotifications] = useState([]);
@@ -128,8 +181,8 @@ function Eligibility() {
       try {
         const [profileResponse, notificationResponse] =
           await Promise.all([
-            fetch(`${BASE_URL}/profile/${STUDENT_EMAIL}`),
-            fetch(`${BASE_URL}/notifications`),
+            authenticatedFetch(`${BASE_URL}/profile/${STUDENT_EMAIL}`),
+            authenticatedFetch(`${BASE_URL}/notifications`),
           ]);
 
         if (!profileResponse.ok || !notificationResponse.ok) {
@@ -140,11 +193,18 @@ function Eligibility() {
         const notificationData = await notificationResponse.json();
 
         setProfile(profileData);
-        setNotifications(notificationData);
 
+        // Hide notifications whose application deadlines have passed
+        const activeNotifications = notificationData.filter(
+          isNotificationActive
+        );
+
+        setNotifications(activeNotifications);
+
+        // Fetch criteria only for visible notifications
         const criteriaResults = await Promise.all(
-          notificationData.map(async (notification) => {
-            const response = await fetch(
+          activeNotifications.map(async (notification) => {
+            const response = await authenticatedFetch(
               `${BASE_URL}/eligibility/notification/${notification.id}`
             );
 
@@ -186,6 +246,8 @@ function Eligibility() {
     return <p className="error-message">{error}</p>;
   }
 
+  const groupedNotifications = groupNotificationsByExam(notifications);
+
   return (
     <div className="eligibility-page">
       <h1>Check Exam Eligibility</h1>
@@ -194,6 +256,7 @@ function Eligibility() {
         Find government exams that match your educational and personal details.
       </p>
 
+      {/* Student Profile */}
       <div className="profile-details">
         <h3>Your Profile</h3>
 
@@ -210,7 +273,9 @@ function Eligibility() {
 
           <div>
             <label>Age</label>
-            <p>{calculateAge(profile?.dateOfBirth) ?? "Not available"}</p>
+            <p>
+              {calculateAge(profile?.dateOfBirth) ?? "Not available"}
+            </p>
           </div>
 
           <div>
@@ -220,93 +285,105 @@ function Eligibility() {
         </div>
       </div>
 
+      {/* Eligibility Results */}
       <h2>Eligibility Results</h2>
 
-      {notifications.length === 0 && (
-        <p>No exam notifications available.</p>
+      {groupedNotifications.length === 0 && (
+        <p>No active exam notifications available.</p>
       )}
 
       <div className="eligibility-list">
-        {notifications.map((notification) => {
-          const requirements = criteria[notification.id] || [];
+        {groupedNotifications.map((examGroup) => (
+          <div className="exam-card" key={examGroup.examId}>
+            {/* One heading per exam */}
+            <h3>{examGroup.examName}</h3>
 
-          return (
-            <div className="exam-card" key={notification.id}>
-              <h3>
-                {notification.exam?.examName || "Government Exam"}
-              </h3>
+            {/* Active notifications under the exam */}
+            {examGroup.notifications.map((notification) => {
+              const requirements = criteria[notification.id] || [];
 
-              <p>
-                <strong>Notification:</strong>{" "}
-                {notification.notificationTitle}
-              </p>
+              return (
+                <div
+                  className="notification-section"
+                  key={notification.id}
+                >
+                  <h4>
+                    Notification: {notification.notificationTitle}
+                  </h4>
 
-              <p>
-                <strong>Application Deadline:</strong>{" "}
-                {notification.applicationEndDate || "Not announced"}
-              </p>
+                  <p>
+                    <strong>Application Deadline:</strong>{" "}
+                    {notification.applicationEndDate || "Not announced"}
+                  </p>
 
-              {requirements.length === 0 ? (
-                <p>Eligibility criteria have not been added yet.</p>
-              ) : (
-                requirements.map((requirement) => {
-                  const result = checkEligibility(profile, requirement);
+                  {requirements.length === 0 ? (
+                    <p>
+                      Eligibility criteria have not been added yet.
+                    </p>
+                  ) : (
+                    requirements.map((requirement) => {
+                      const result = checkEligibility(
+                        profile,
+                        requirement
+                      );
 
-                  return (
-                    <div key={requirement.id}>
-                      <div className="eligibility-criteria">
-                        <p>
-                          <strong>Qualification:</strong>{" "}
-                          {requirement.qualification || "Not specified"}
-                        </p>
+                      return (
+                        <div key={requirement.id}>
+                          <div className="eligibility-criteria">
+                            <p>
+                              <strong>Qualification:</strong>{" "}
+                              {requirement.qualification || "Not specified"}
+                            </p>
 
-                        <p>
-                          <strong>Eligible Branches:</strong>{" "}
-                          {requirement.eligibleBranches || "Not specified"}
-                        </p>
+                            <p>
+                              <strong>Eligible Branches:</strong>{" "}
+                              {requirement.eligibleBranches || "Not specified"}
+                            </p>
 
-                        <p>
-                          <strong>Age Limit:</strong>{" "}
-                          {requirement.minimumAge ?? "No minimum"} -{" "}
-                          {requirement.maximumAge ?? "No maximum"}
-                        </p>
+                            <p>
+                              <strong>Age Limit:</strong>{" "}
+                              {requirement.minimumAge ?? "No minimum"} -{" "}
+                              {requirement.maximumAge ?? "No maximum"}
+                            </p>
 
-                        <p>
-                          <strong>Nationality:</strong>{" "}
-                          {requirement.nationality || "Not specified"}
-                        </p>
+                            <p>
+                              <strong>Nationality:</strong>{" "}
+                              {requirement.nationality || "Not specified"}
+                            </p>
 
-                        {requirement.additionalConditions && (
-                          <p>
-                            <strong>Additional Conditions:</strong>{" "}
-                            {requirement.additionalConditions}
-                          </p>
-                        )}
-                      </div>
+                            {requirement.additionalConditions && (
+                              <p>
+                                <strong>Additional Conditions:</strong>{" "}
+                                {requirement.additionalConditions}
+                              </p>
+                            )}
+                          </div>
 
-                      <h4
-                        className={
-                          result.eligible
-                            ? "eligibility-success"
-                            : "eligibility-failure"
-                        }
-                      >
-                        {result.eligible
-                          ? "✓ Eligible"
-                          : "✗ Not Eligible"}
-                      </h4>
+                          <h4
+                            className={
+                              result.eligible
+                                ? "eligibility-success"
+                                : "eligibility-failure"
+                            }
+                          >
+                            {result.eligible
+                              ? "✓ Eligible"
+                              : "✗ Not Eligible"}
+                          </h4>
 
-                      {!result.eligible &&
-                        result.reasons.map((reason, index) => (
-                          <p key={index}>{reason}</p>
-                        ))}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          );
-        })}
+                          {!result.eligible &&
+                            result.reasons.map((reason, index) => (
+                              <p key={index}>{reason}</p>
+                            ))}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </div>
   );

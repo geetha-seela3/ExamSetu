@@ -1,12 +1,10 @@
-
 package com.example.examsetu_backend.controller;
 
 import com.example.examsetu_backend.entity.Syllabus;
 import com.example.examsetu_backend.service.SyllabusService;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -21,48 +19,36 @@ public class SyllabusController {
         this.syllabusService = syllabusService;
     }
 
+    // Add syllabus - Admin only
     @PostMapping("/{examId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Syllabus addSyllabus(
             @PathVariable Long examId,
-            @RequestParam Long userId,
             @RequestBody Syllabus syllabus) {
-
-        if (!syllabusService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Only admins can add syllabus");
-        }
 
         return syllabusService.addSyllabus(examId, syllabus);
     }
 
+    // Get syllabus by exam
     @GetMapping("/exam/{examId}")
     public List<Syllabus> getSyllabusByExam(@PathVariable Long examId) {
         return syllabusService.getSyllabusByExam(examId);
     }
 
+    // Update syllabus - Admin only
     @PutMapping("/{syllabusId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Syllabus updateSyllabus(
             @PathVariable Long syllabusId,
-            @RequestParam Long userId,
             @RequestBody Syllabus syllabus) {
-
-        if (!syllabusService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Only admins can update syllabus");
-        }
 
         return syllabusService.updateSyllabus(syllabusId, syllabus);
     }
 
+    // Delete syllabus - Admin only
     @DeleteMapping("/{syllabusId}")
-    public String deleteSyllabus(
-            @PathVariable Long syllabusId,
-            @RequestParam Long userId) {
-
-        if (!syllabusService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Only admins can delete syllabus");
-        }
+    @PreAuthorize("hasRole('ADMIN')")
+    public String deleteSyllabus(@PathVariable Long syllabusId) {
 
         syllabusService.deleteSyllabus(syllabusId);
         return "Syllabus deleted successfully";

@@ -30,12 +30,7 @@ public class ExamService {
     }
 
     // Check admin role
-    public boolean isAdmin(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return "ADMIN".equalsIgnoreCase(user.getRole());
-    }
+    
 
     // Add a new exam
     public Exam addExam(Exam exam) {

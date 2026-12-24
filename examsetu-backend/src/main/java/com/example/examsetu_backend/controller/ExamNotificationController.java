@@ -4,8 +4,7 @@ package com.example.examsetu_backend.controller;
 import com.example.examsetu_backend.entity.ExamNotification;
 import com.example.examsetu_backend.service.ExamNotificationService;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,16 +23,9 @@ public class ExamNotificationController {
 
     // Add notification - Admin only
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ExamNotification addNotification(
-            @RequestBody ExamNotification notification,
-            @RequestParam Long userId) {
-
-        if (!notificationService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can add notifications"
-            );
-        }
+            @RequestBody ExamNotification notification) {
 
         return notificationService.addNotification(notification);
     }

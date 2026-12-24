@@ -1,11 +1,8 @@
-
 package com.example.examsetu_backend.service;
 
 import com.example.examsetu_backend.entity.ExamCategory;
-import com.example.examsetu_backend.entity.User;
 import com.example.examsetu_backend.repository.ExamCategoryRepository;
 import com.example.examsetu_backend.repository.ExamRepository;
-import com.example.examsetu_backend.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -15,22 +12,13 @@ public class ExamCategoryService {
 
     private final ExamCategoryRepository categoryRepository;
     private final ExamRepository examRepository;
-    private final UserRepository userRepository;
 
     public ExamCategoryService(
             ExamCategoryRepository categoryRepository,
-            ExamRepository examRepository,
-            UserRepository userRepository) {
+            ExamRepository examRepository) {
+
         this.categoryRepository = categoryRepository;
         this.examRepository = examRepository;
-        this.userRepository = userRepository;
-    }
-
-    public boolean isAdmin(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return "ADMIN".equalsIgnoreCase(user.getRole());
     }
 
     public ExamCategory addCategory(ExamCategory category) {

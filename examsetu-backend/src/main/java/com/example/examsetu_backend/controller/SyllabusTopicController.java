@@ -1,10 +1,10 @@
-
 package com.example.examsetu_backend.controller;
 
 import com.example.examsetu_backend.entity.SyllabusTopic;
 import com.example.examsetu_backend.service.SyllabusTopicService;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,18 +21,12 @@ public class SyllabusTopicController {
         this.topicService = topicService;
     }
 
-    // Add topic
+    // Add topic - Admin only
     @PostMapping("/{syllabusId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public SyllabusTopic addTopic(
             @PathVariable Long syllabusId,
-            @RequestParam Long userId,
             @RequestBody TopicRequest request) {
-
-        if (!topicService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can add syllabus topics");
-        }
 
         return topicService.addTopic(
                 syllabusId,
@@ -47,35 +41,22 @@ public class SyllabusTopicController {
         return topicService.getTopics(syllabusId);
     }
 
-    // Edit topic
+    // Edit topic - Admin only
     @PutMapping("/{topicId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public SyllabusTopic updateTopic(
             @PathVariable Long topicId,
-            @RequestParam Long userId,
             @RequestBody TopicRequest request) {
-
-        if (!topicService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can update syllabus topics");
-        }
 
         return topicService.updateTopic(
                 topicId,
                 request.getTopicName());
     }
 
-    // Delete topic
+    // Delete topic - Admin only
     @DeleteMapping("/{topicId}")
-    public String deleteTopic(
-            @PathVariable Long topicId,
-            @RequestParam Long userId) {
-
-        if (!topicService.isAdmin(userId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only admins can delete syllabus topics");
-        }
+    @PreAuthorize("hasRole('ADMIN')")
+    public String deleteTopic(@PathVariable Long topicId) {
 
         try {
             topicService.deleteTopic(topicId);

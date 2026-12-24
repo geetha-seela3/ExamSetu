@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { authenticatedFetch } from "../services/authservice";
 
 const BASE_URL = "http://localhost:8080/api";
 
@@ -15,7 +16,7 @@ const emptyExam = {
   applicationEndDate: "",
   officialWebsite: "",
   notificationLink: "",
-  categoryId: ""
+  categoryId: "",
 };
 
 const emptyNotification = {
@@ -28,7 +29,7 @@ const emptyNotification = {
   notificationPdfLink: "",
   applicationLink: "",
   status: "UPCOMING",
-  examId: ""
+  examId: "",
 };
 
 function AdminDashboard({ userId }) {
@@ -37,7 +38,7 @@ function AdminDashboard({ userId }) {
   const [stats, setStats] = useState({
     exams: 0,
     notifications: 0,
-    categories: 0
+    categories: 0,
   });
 
   const [categories, setCategories] = useState([]);
@@ -50,7 +51,6 @@ function AdminDashboard({ userId }) {
   const [exam, setExam] = useState(emptyExam);
   const [notification, setNotification] = useState(emptyNotification);
 
-  // Syllabus management
   const [selectedSyllabusExam, setSelectedSyllabusExam] = useState("");
   const [syllabusSubjects, setSyllabusSubjects] = useState([]);
   const [subjectName, setSubjectName] = useState("");
@@ -61,14 +61,22 @@ function AdminDashboard({ userId }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Common error handling
+  const getErrorMessage = async (response, defaultMessage) => {
+    const responseText = await response.text();
+    return responseText || `${defaultMessage} (HTTP ${response.status})`;
+  };
+
   // Fetch dashboard data
   const fetchDashboardData = async () => {
     try {
+      setError("");
+
       const [examsRes, notificationsRes, categoriesRes] =
         await Promise.all([
-          fetch(`${BASE_URL}/exams`),
-          fetch(`${BASE_URL}/notifications`),
-          fetch(`${BASE_URL}/categories`)
+          authenticatedFetch(`${BASE_URL}/exams`),
+          authenticatedFetch(`${BASE_URL}/notifications`),
+          authenticatedFetch(`${BASE_URL}/categories`),
         ]);
 
       if (!examsRes.ok || !notificationsRes.ok || !categoriesRes.ok) {
@@ -76,7 +84,6 @@ function AdminDashboard({ userId }) {
       }
 
       const examData = await examsRes.json();
-      console.log("Exam data received:", examData);
       const notificationData = await notificationsRes.json();
       const categoryData = await categoriesRes.json();
 
@@ -87,40 +94,48 @@ function AdminDashboard({ userId }) {
       setStats({
         exams: examData.length,
         notifications: notificationData.length,
-        categories: categoryData.length
+        categories: categoryData.length,
       });
     } catch (err) {
       setError(err.message);
     }
   };
 
-  // Show only one record for each distinct exam name
+  // Remove duplicate exam names from notification dropdown
   const uniqueExams = exams.filter(
     (item, index, self) =>
-      index === self.findIndex(
+      index ===
+      self.findIndex(
         (examItem) =>
           examItem.examName?.trim().toLowerCase() ===
           item.examName?.trim().toLowerCase()
       )
   );
 
-  // Notification form
+  // Notification form changes
   const handleNotificationChange = (e) => {
     const { name, value } = e.target;
 
     setNotification((previous) => ({
       ...previous,
-      [name]: value
+      [name]: value,
     }));
   };
 
+  // Add notification
   const handleAddNotification = async (e) => {
     e.preventDefault();
+
     setMessage("");
     setError("");
 
     if (!notification.examId) {
       setError("Please select an exam.");
+      return;
+    }
+
+    if (!notification.notificationTitle.trim()) {
+      setError("Please enter a notification title.");
       return;
     }
 
@@ -138,23 +153,25 @@ function AdminDashboard({ userId }) {
         applicationLink: notification.applicationLink.trim(),
         status: notification.status,
         exam: {
-          id: Number(notification.examId)
-        }
+          id: Number(notification.examId),
+        },
       };
 
-      const response = await fetch(
-        `${BASE_URL}/notifications?userId=${userId}`,
+      const response = await authenticatedFetch(
+        `${BASE_URL}/notifications`,
         {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
           },
-          body: JSON.stringify(notificationData)
+          body: JSON.stringify(notificationData),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to add notification")
+        );
       }
 
       setMessage("Notification added successfully!");
@@ -168,87 +185,127 @@ function AdminDashboard({ userId }) {
     }
   };
 
-  // Fetch syllabus
+  // Fetch syllabus subjects and their topics for an exam
   const fetchSyllabus = async (examId) => {
     if (!examId) {
       setSyllabusSubjects([]);
       return;
     }
 
-    try {
-      setSyllabusLoading(true);
+    setSyllabusLoading(true);
+    setError("");
 
-      const response = await fetch(
+    try {
+      const response = await authenticatedFetch(
         `${BASE_URL}/syllabus/exam/${examId}`
       );
 
       if (!response.ok) {
-        throw new Error("Failed to load syllabus");
+        throw new Error(
+          await getErrorMessage(response, "Failed to load syllabus")
+        );
       }
 
       const subjects = await response.json();
 
+      if (!Array.isArray(subjects)) {
+        throw new Error("Invalid syllabus response from server");
+      }
+
       const subjectsWithTopics = await Promise.all(
         subjects.map(async (subject) => {
-          const topicResponse = await fetch(
+          const topicResponse = await authenticatedFetch(
             `${BASE_URL}/syllabus-topics/subject/${subject.id}`
           );
 
           if (!topicResponse.ok) {
-            throw new Error("Failed to load topics");
+            throw new Error(
+              await getErrorMessage(topicResponse, "Failed to load topics")
+            );
           }
 
-          const topics = await topicResponse.json();
+          const topicList = await topicResponse.json();
 
           return {
             ...subject,
-            topicList: topics
+            topicList: Array.isArray(topicList) ? topicList : [],
           };
         })
       );
 
       setSyllabusSubjects(subjectsWithTopics);
     } catch (err) {
+      setSyllabusSubjects([]);
       setError(err.message);
     } finally {
       setSyllabusLoading(false);
     }
   };
 
-  // Add subject
-  const handleAddSubject = async (e) => {
-    e.preventDefault();
+  // Select syllabus exam
+  const handleSyllabusExamChange = async (e) => {
+    const examId = e.target.value;
+
+    setSelectedSyllabusExam(examId);
+    setSyllabusSubjects([]);
+    setSubjectName("");
+    setTopicInputs({});
     setMessage("");
     setError("");
 
+    if (examId) {
+      await fetchSyllabus(examId);
+    }
+  };
+
+  // Add subject
+  const handleAddSubject = async (e) => {
+    e.preventDefault();
+
+    setMessage("");
+    setError("");
+
+    const trimmedSubjectName = subjectName.trim();
+
     if (!selectedSyllabusExam) {
-      setError("Please select an exam");
+      setError("Please select an exam first.");
       return;
     }
 
-    try {
-      setSyllabusLoading(true);
+    if (!trimmedSubjectName) {
+      setError("Please enter a subject name.");
+      return;
+    }
 
-      const response = await fetch(
-        `${BASE_URL}/syllabus/${selectedSyllabusExam}?userId=${userId}`,
+    setSyllabusLoading(true);
+
+    try {
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus/${selectedSyllabusExam}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
-            subjectName: subjectName.trim(),
-            topics: ""
-          })
+            subjectName: trimmedSubjectName,
+            topics: "",
+          }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to add subject")
+        );
       }
 
       setSubjectName("");
-      setMessage("Subject added successfully!");
 
+      // Reload syllabus from backend
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Subject added successfully!");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -260,37 +317,42 @@ function AdminDashboard({ userId }) {
   const handleAddTopic = async (syllabusId) => {
     const topicName = (topicInputs[syllabusId] || "").trim();
 
+    setMessage("");
+    setError("");
+
     if (!topicName) {
-      setError("Please enter a topic name");
+      setError("Please enter a topic name.");
       return;
     }
 
-    try {
-      setSyllabusLoading(true);
-      setMessage("");
-      setError("");
+    setSyllabusLoading(true);
 
-      const response = await fetch(
-        `${BASE_URL}/syllabus-topics/${syllabusId}?userId=${userId}`,
+    try {
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus-topics/${syllabusId}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topicName })
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ topicName }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to add topic")
+        );
       }
 
       setTopicInputs((previous) => ({
         ...previous,
-        [syllabusId]: ""
+        [syllabusId]: "",
       }));
 
-      setMessage("Topic added successfully!");
-
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Topic added successfully!");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -307,25 +369,33 @@ function AdminDashboard({ userId }) {
 
     if (newName === null || !newName.trim()) return;
 
+    setMessage("");
+    setError("");
+
     try {
-      const response = await fetch(
-        `${BASE_URL}/syllabus/${subject.id}?userId=${userId}`,
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus/${subject.id}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
             subjectName: newName.trim(),
-            topics: subject.topics || ""
-          })
+            topics: subject.topics || "",
+          }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to update subject")
+        );
       }
 
-      setMessage("Subject updated successfully!");
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Subject updated successfully!");
     } catch (err) {
       setError(err.message);
     }
@@ -337,18 +407,26 @@ function AdminDashboard({ userId }) {
       return;
     }
 
+    setMessage("");
+    setError("");
+
     try {
-      const response = await fetch(
-        `${BASE_URL}/syllabus/${subjectId}?userId=${userId}`,
-        { method: "DELETE" }
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus/${subjectId}`,
+        {
+          method: "DELETE",
+        }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to delete subject")
+        );
       }
 
-      setMessage("Subject deleted successfully!");
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Subject deleted successfully!");
     } catch (err) {
       setError(err.message);
     }
@@ -363,24 +441,32 @@ function AdminDashboard({ userId }) {
 
     if (newName === null || !newName.trim()) return;
 
+    setMessage("");
+    setError("");
+
     try {
-      const response = await fetch(
-        `${BASE_URL}/syllabus-topics/${topic.id}?userId=${userId}`,
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus-topics/${topic.id}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
-            topicName: newName.trim()
-          })
+            topicName: newName.trim(),
+          }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to update topic")
+        );
       }
 
-      setMessage("Topic updated successfully!");
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Topic updated successfully!");
     } catch (err) {
       setError(err.message);
     }
@@ -392,23 +478,32 @@ function AdminDashboard({ userId }) {
       return;
     }
 
+    setMessage("");
+    setError("");
+
     try {
-      const response = await fetch(
-        `${BASE_URL}/syllabus-topics/${topicId}?userId=${userId}`,
-        { method: "DELETE" }
+      const response = await authenticatedFetch(
+        `${BASE_URL}/syllabus-topics/${topicId}`,
+        {
+          method: "DELETE",
+        }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to delete topic")
+        );
       }
 
-      setMessage("Topic deleted successfully!");
       await fetchSyllabus(selectedSyllabusExam);
+
+      setMessage("Topic deleted successfully!");
     } catch (err) {
       setError(err.message);
     }
   };
 
+  // Fetch dashboard data on page load
   useEffect(() => {
     fetchDashboardData();
   }, []);
@@ -416,25 +511,30 @@ function AdminDashboard({ userId }) {
   // Add category
   const handleAddCategory = async (e) => {
     e.preventDefault();
+
     setMessage("");
     setError("");
     setLoading(true);
 
     try {
-      const response = await fetch(
-        `${BASE_URL}/categories?userId=${userId}`,
+      const response = await authenticatedFetch(
+        `${BASE_URL}/categories`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
             name: name.trim(),
-            description: description.trim()
-          })
+            description: description.trim(),
+          }),
         }
       );
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to add category")
+        );
       }
 
       setMessage("Category added successfully!");
@@ -449,12 +549,13 @@ function AdminDashboard({ userId }) {
     }
   };
 
+  // Exam form changes
   const handleExamChange = (e) => {
     const { name, value } = e.target;
 
     setExam((previous) => ({
       ...previous,
-      [name]: value
+      [name]: value,
     }));
   };
 
@@ -472,7 +573,7 @@ function AdminDashboard({ userId }) {
       applicationEndDate: item.applicationEndDate || "",
       officialWebsite: item.officialWebsite || "",
       notificationLink: item.notificationLink || "",
-      categoryId: item.category?.id ? String(item.category.id) : ""
+      categoryId: item.category?.id ? String(item.category.id) : "",
     });
 
     setEditingExamId(item.id);
@@ -481,7 +582,7 @@ function AdminDashboard({ userId }) {
 
     window.scrollTo({
       top: 0,
-      behavior: "smooth"
+      behavior: "smooth",
     });
   };
 
@@ -496,8 +597,10 @@ function AdminDashboard({ userId }) {
   // Add or update exam
   const handleSaveExam = async (e) => {
     e.preventDefault();
+
     setMessage("");
     setError("");
+
     setLoading(true);
 
     try {
@@ -506,30 +609,38 @@ function AdminDashboard({ userId }) {
         organization: exam.organization.trim(),
         qualification: exam.qualification.trim(),
         eligibleBranches: exam.eligibleBranches.trim(),
-        minimumAge: exam.minimumAge !== "" ? Number(exam.minimumAge) : null,
-        maximumAge: exam.maximumAge !== "" ? Number(exam.maximumAge) : null,
+        minimumAge:
+          exam.minimumAge !== "" ? Number(exam.minimumAge) : null,
+        maximumAge:
+          exam.maximumAge !== "" ? Number(exam.maximumAge) : null,
         notificationDate: exam.notificationDate || null,
         applicationStartDate: exam.applicationStartDate || null,
         applicationEndDate: exam.applicationEndDate || null,
         officialWebsite: exam.officialWebsite.trim(),
         notificationLink: exam.notificationLink.trim(),
-        category: { id: Number(exam.categoryId) }
+        category: {
+          id: Number(exam.categoryId),
+        },
       };
 
       const isEditing = editingExamId !== null;
 
       const url = isEditing
-        ? `${BASE_URL}/exams/${editingExamId}?userId=${userId}`
-        : `${BASE_URL}/exams?userId=${userId}`;
+        ? `${BASE_URL}/exams/${editingExamId}`
+        : `${BASE_URL}/exams`;
 
-      const response = await fetch(url, {
+      const response = await authenticatedFetch(url, {
         method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(examData)
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(examData),
       });
 
       if (!response.ok) {
-        throw new Error(await response.text());
+        throw new Error(
+          await getErrorMessage(response, "Unable to save exam")
+        );
       }
 
       setMessage(
@@ -549,13 +660,14 @@ function AdminDashboard({ userId }) {
     }
   };
 
+  // Common styles
   const cardStyle = {
     background: "var(--card-bg, #ffffff)",
     color: "var(--text-color, #222)",
     padding: "24px",
     borderRadius: "12px",
     border: "1px solid var(--border-color, #ddd)",
-    marginBottom: "20px"
+    marginBottom: "20px",
   };
 
   const inputStyle = {
@@ -564,7 +676,7 @@ function AdminDashboard({ userId }) {
     margin: "7px 0 15px",
     boxSizing: "border-box",
     borderRadius: "6px",
-    border: "1px solid #ccc"
+    border: "1px solid #ccc",
   };
 
   const buttonStyle = {
@@ -573,20 +685,24 @@ function AdminDashboard({ userId }) {
     border: "none",
     cursor: "pointer",
     marginRight: "10px",
-    marginTop: "8px"
+    marginTop: "8px",
   };
 
   return (
     <div style={{ padding: "25px" }}>
       <h1>Admin Dashboard</h1>
+
       <p>Manage government exams and preparation information.</p>
 
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-        gap: "20px",
-        marginTop: "25px"
-      }}>
+      {/* Dashboard Statistics */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gap: "20px",
+          marginTop: "25px",
+        }}
+      >
         <div style={cardStyle}>
           <h3>Total Exams</h3>
           <h1>{stats.exams}</h1>
@@ -606,16 +722,22 @@ function AdminDashboard({ userId }) {
       {message && <p style={{ color: "green" }}>{message}</p>}
 
       {error && (
-        <p style={{ color: "red", overflowWrap: "anywhere" }}>{error}</p>
+        <p style={{ color: "red", overflowWrap: "anywhere" }}>
+          {error}
+        </p>
       )}
 
+      {/* Exam Management */}
       <h2>Exam Management</h2>
 
       <div style={cardStyle}>
-        <h3>{editingExamId !== null ? "Edit Exam" : "Add New Exam"}</h3>
+        <h3>
+          {editingExamId !== null ? "Edit Exam" : "Add New Exam"}
+        </h3>
 
         <form onSubmit={handleSaveExam}>
           <label>Exam Name *</label>
+
           <input
             style={inputStyle}
             name="examName"
@@ -626,6 +748,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Organization</label>
+
           <input
             style={inputStyle}
             name="organization"
@@ -635,6 +758,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Exam Category *</label>
+
           <select
             style={inputStyle}
             name="categoryId"
@@ -643,6 +767,7 @@ function AdminDashboard({ userId }) {
             required
           >
             <option value="">Select category</option>
+
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -651,6 +776,7 @@ function AdminDashboard({ userId }) {
           </select>
 
           <label>Qualification</label>
+
           <input
             style={inputStyle}
             name="qualification"
@@ -660,6 +786,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Eligible Branches</label>
+
           <input
             style={inputStyle}
             name="eligibleBranches"
@@ -669,6 +796,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Minimum Age</label>
+
           <input
             style={inputStyle}
             type="number"
@@ -678,6 +806,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Maximum Age</label>
+
           <input
             style={inputStyle}
             type="number"
@@ -687,6 +816,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Notification Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -696,6 +826,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Application Start Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -705,6 +836,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Application End Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -714,6 +846,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Official Website</label>
+
           <input
             style={inputStyle}
             type="url"
@@ -724,6 +857,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Notification Link</label>
+
           <input
             style={inputStyle}
             type="url"
@@ -754,6 +888,7 @@ function AdminDashboard({ userId }) {
         </form>
       </div>
 
+      {/* Existing Exams */}
       <h2>Existing Exams</h2>
 
       <div style={cardStyle}>
@@ -765,13 +900,22 @@ function AdminDashboard({ userId }) {
               key={item.id}
               style={{
                 padding: "15px 0",
-                borderBottom: "1px solid var(--border-color, #ddd)"
+                borderBottom: "1px solid var(--border-color, #ddd)",
               }}
             >
               <h3>{item.examName}</h3>
-              <p>Organization: {item.organization || "Not provided"}</p>
-              <p>Category: {item.category?.name || "Not provided"}</p>
-              <p>Qualification: {item.qualification || "Not provided"}</p>
+
+              <p>
+                Organization: {item.organization || "Not provided"}
+              </p>
+
+              <p>
+                Category: {item.category?.name || "Not provided"}
+              </p>
+
+              <p>
+                Qualification: {item.qualification || "Not provided"}
+              </p>
 
               <button
                 type="button"
@@ -785,11 +929,13 @@ function AdminDashboard({ userId }) {
         )}
       </div>
 
+      {/* Category Management */}
       <h2>Manage Exam Categories</h2>
 
       <div style={cardStyle}>
         <form onSubmit={handleAddCategory}>
           <label>Category Name</label>
+
           <input
             style={inputStyle}
             value={name}
@@ -798,6 +944,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Description</label>
+
           <textarea
             style={inputStyle}
             rows="3"
@@ -818,14 +965,18 @@ function AdminDashboard({ userId }) {
         ))}
       </div>
 
+      {/* Other Management Modules */}
       <h2>Other Management Modules</h2>
 
       <div style={cardStyle}>
+        {/* Notification Management */}
         <h3>Notification Management</h3>
+
         <p>Add official exam notifications for students.</p>
 
         <form onSubmit={handleAddNotification}>
           <label>Select Exam *</label>
+
           <select
             style={inputStyle}
             name="examId"
@@ -843,6 +994,7 @@ function AdminDashboard({ userId }) {
           </select>
 
           <label>Notification Title *</label>
+
           <input
             style={inputStyle}
             name="notificationTitle"
@@ -853,6 +1005,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Notification Number</label>
+
           <input
             style={inputStyle}
             name="notificationNumber"
@@ -862,6 +1015,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Release Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -871,6 +1025,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Application Start Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -880,6 +1035,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Application End Date</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -889,6 +1045,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Exam Date (if officially announced)</label>
+
           <input
             style={inputStyle}
             type="date"
@@ -898,6 +1055,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Notification PDF Link</label>
+
           <input
             style={inputStyle}
             type="url"
@@ -908,6 +1066,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Application Link</label>
+
           <input
             style={inputStyle}
             type="url"
@@ -918,6 +1077,7 @@ function AdminDashboard({ userId }) {
           />
 
           <label>Notification Status</label>
+
           <select
             style={inputStyle}
             name="status"
@@ -936,6 +1096,7 @@ function AdminDashboard({ userId }) {
 
         <hr />
 
+        {/* Existing Notifications */}
         <h3>Existing Notifications</h3>
 
         {notifications.length === 0 ? (
@@ -946,12 +1107,17 @@ function AdminDashboard({ userId }) {
               key={item.id}
               style={{
                 padding: "12px 0",
-                borderBottom: "1px solid var(--border-color, #ddd)"
+                borderBottom: "1px solid var(--border-color, #ddd)",
               }}
             >
               <strong>{item.notificationTitle}</strong>
-              <p>Exam: {item.exam?.examName || "Not available"}</p>
+
+              <p>
+                Exam: {item.exam?.examName || "Not available"}
+              </p>
+
               <p>Status: {item.status || "Not specified"}</p>
+
               <p>
                 Application period:{" "}
                 {item.applicationStartDate || "Not specified"} to{" "}
@@ -963,25 +1129,26 @@ function AdminDashboard({ userId }) {
 
         <hr />
 
+        {/* Eligibility Management */}
         <h3>Eligibility Management</h3>
+
         <p>Manage qualification, age limits and eligibility criteria.</p>
 
         <hr />
 
+        {/* Syllabus Management */}
         <h3>Syllabus Management</h3>
-        <p>Select an exam and manage its subjects and topics.</p>
+
+        <p>
+          Select an exam and manage its subjects and individual topics.
+        </p>
 
         <label>Select Exam</label>
+
         <select
           style={inputStyle}
           value={selectedSyllabusExam}
-          onChange={(e) => {
-            const examId = e.target.value;
-            setSelectedSyllabusExam(examId);
-            setMessage("");
-            setError("");
-            fetchSyllabus(examId);
-          }}
+          onChange={handleSyllabusExamChange}
         >
           <option value="">Select an exam</option>
 
@@ -994,18 +1161,24 @@ function AdminDashboard({ userId }) {
 
         {selectedSyllabusExam && (
           <>
+            {/* Add Subject Form */}
             <form onSubmit={handleAddSubject}>
               <label>Subject Name</label>
+
               <input
                 style={inputStyle}
                 value={subjectName}
                 onChange={(e) => setSubjectName(e.target.value)}
                 placeholder="Example: Quantitative Aptitude"
                 required
+                disabled={syllabusLoading}
               />
 
-              <button type="submit" disabled={syllabusLoading}>
-                Add Subject
+              <button
+                type="submit"
+                disabled={syllabusLoading || !subjectName.trim()}
+              >
+                {syllabusLoading ? "Please wait..." : "Add Subject"}
               </button>
             </form>
 
@@ -1019,6 +1192,7 @@ function AdminDashboard({ userId }) {
               <p>No subjects added for this exam yet.</p>
             )}
 
+            {/* Display Subjects */}
             {syllabusSubjects.map((subject) => (
               <div
                 key={subject.id}
@@ -1026,16 +1200,18 @@ function AdminDashboard({ userId }) {
                   border: "1px solid var(--border-color, #ddd)",
                   borderRadius: "8px",
                   padding: "15px",
-                  marginBottom: "15px"
+                  marginBottom: "15px",
                 }}
               >
-                <div style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px"
-                }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "10px",
+                  }}
+                >
                   <h4>{subject.subjectName}</h4>
 
                   <div>
@@ -1043,6 +1219,7 @@ function AdminDashboard({ userId }) {
                       type="button"
                       style={buttonStyle}
                       onClick={() => handleEditSubject(subject)}
+                      disabled={syllabusLoading}
                     >
                       Edit Subject
                     </button>
@@ -1052,25 +1229,31 @@ function AdminDashboard({ userId }) {
                       style={{
                         ...buttonStyle,
                         background: "#dc3545",
-                        color: "white"
+                        color: "white",
                       }}
                       onClick={() => handleDeleteSubject(subject.id)}
+                      disabled={syllabusLoading}
                     >
                       Delete Subject
                     </button>
                   </div>
                 </div>
 
+                {/* Display Topics */}
                 {subject.topicList?.length > 0 ? (
                   <ul>
                     {subject.topicList.map((topic) => (
-                      <li key={topic.id} style={{ marginBottom: "12px" }}>
+                      <li
+                        key={topic.id}
+                        style={{ marginBottom: "12px" }}
+                      >
                         <span>{topic.topicName}</span>
 
                         <button
                           type="button"
                           style={buttonStyle}
                           onClick={() => handleEditTopic(topic)}
+                          disabled={syllabusLoading}
                         >
                           Edit
                         </button>
@@ -1080,9 +1263,10 @@ function AdminDashboard({ userId }) {
                           style={{
                             ...buttonStyle,
                             background: "#dc3545",
-                            color: "white"
+                            color: "white",
                           }}
                           onClick={() => handleDeleteTopic(topic.id)}
+                          disabled={syllabusLoading}
                         >
                           Delete
                         </button>
@@ -1093,6 +1277,7 @@ function AdminDashboard({ userId }) {
                   <p>No topics added yet.</p>
                 )}
 
+                {/* Add Topic */}
                 <label>Add Topic</label>
 
                 <input
@@ -1101,15 +1286,19 @@ function AdminDashboard({ userId }) {
                   onChange={(e) =>
                     setTopicInputs((previous) => ({
                       ...previous,
-                      [subject.id]: e.target.value
+                      [subject.id]: e.target.value,
                     }))
                   }
                   placeholder="Enter topic name"
+                  disabled={syllabusLoading}
                 />
 
                 <button
                   type="button"
-                  disabled={syllabusLoading}
+                  disabled={
+                    syllabusLoading ||
+                    !(topicInputs[subject.id] || "").trim()
+                  }
                   onClick={() => handleAddTopic(subject.id)}
                 >
                   Add Topic

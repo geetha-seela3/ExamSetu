@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { authenticatedFetch } from "../services/authservice";
 
 const BASE_URL = "http://localhost:8080/api";
 
@@ -13,7 +14,7 @@ function SavedExams({ userId }) {
       setLoading(true);
       setError("");
 
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${BASE_URL}/saved-exams/user/${userId}?requestingUserId=${userId}`
       );
 
@@ -33,12 +34,14 @@ function SavedExams({ userId }) {
   useEffect(() => {
     if (userId) {
       fetchSavedExams();
+    } else {
+      setLoading(false);
     }
   }, [userId]);
 
   async function removeSavedExam(examId) {
     try {
-      const response = await fetch(
+      const response = await authenticatedFetch(
         `${BASE_URL}/saved-exams/${userId}/${examId}?requestingUserId=${userId}`,
         { method: "DELETE" }
       );

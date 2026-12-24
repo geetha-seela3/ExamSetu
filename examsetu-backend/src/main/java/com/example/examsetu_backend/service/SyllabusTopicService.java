@@ -1,15 +1,12 @@
-
 package com.example.examsetu_backend.service;
 
 import com.example.examsetu_backend.entity.Syllabus;
 import com.example.examsetu_backend.entity.SyllabusTopic;
 import com.example.examsetu_backend.entity.TopicProgress;
-import com.example.examsetu_backend.entity.User;
 
 import com.example.examsetu_backend.repository.SyllabusRepository;
 import com.example.examsetu_backend.repository.SyllabusTopicRepository;
 import com.example.examsetu_backend.repository.TopicProgressRepository;
-import com.example.examsetu_backend.repository.UserRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -21,18 +18,15 @@ public class SyllabusTopicService {
     private final SyllabusTopicRepository topicRepository;
     private final SyllabusRepository syllabusRepository;
     private final TopicProgressRepository topicProgressRepository;
-    private final UserRepository userRepository;
 
     public SyllabusTopicService(
             SyllabusTopicRepository topicRepository,
             SyllabusRepository syllabusRepository,
-            TopicProgressRepository topicProgressRepository,
-            UserRepository userRepository) {
+            TopicProgressRepository topicProgressRepository) {
 
         this.topicRepository = topicRepository;
         this.syllabusRepository = syllabusRepository;
         this.topicProgressRepository = topicProgressRepository;
-        this.userRepository = userRepository;
     }
 
     // Add topic
@@ -79,14 +73,5 @@ public class SyllabusTopicService {
         }
 
         topicRepository.delete(topic);
-    }
-
-    // Check admin
-    public boolean isAdmin(Long userId) {
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        return "ADMIN".equalsIgnoreCase(user.getRole());
     }
 }
