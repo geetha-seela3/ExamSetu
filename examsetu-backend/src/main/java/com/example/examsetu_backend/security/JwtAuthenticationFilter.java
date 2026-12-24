@@ -1,3 +1,4 @@
+
 package com.example.examsetu_backend.security;
 
 import jakarta.servlet.FilterChain;
@@ -37,7 +38,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String authHeader = request.getHeader("Authorization");
 
+        // Temporary debugging (never print the actual token)
+        System.out.println("JWT FILTER CALLED: " + request.getRequestURI());
+        System.out.println("AUTH HEADER PRESENT: " + (authHeader != null));
+
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            System.out.println("JWT TOKEN MISSING");
             filterChain.doFilter(request, response);
             return;
         }
@@ -46,6 +52,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             String email = jwtService.extractUsername(token);
+
+            System.out.println("JWT EMAIL EXTRACTED: " + email);
 
             if (email != null &&
                     SecurityContextHolder.getContext().getAuthentication() == null) {
@@ -69,11 +77,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     SecurityContextHolder.getContext()
                             .setAuthentication(authentication);
+
+                    System.out.println("JWT AUTHENTICATION SUCCESS: " + email);
+                    System.out.println("USER AUTHORITIES: " +
+                            userDetails.getAuthorities());
+
+                } else {
+                    System.out.println("JWT TOKEN VALIDATION FAILED");
                 }
             }
 
         } catch (Exception exception) {
+
+            System.out.println("JWT AUTHENTICATION ERROR: " +
+                    exception.getClass().getSimpleName());
+
             SecurityContextHolder.clearContext();
+
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/json");
             response.getWriter().write(
