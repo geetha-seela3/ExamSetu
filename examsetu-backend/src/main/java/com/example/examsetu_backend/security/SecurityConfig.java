@@ -1,3 +1,4 @@
+
 package com.example.examsetu_backend.security;
 
 import org.springframework.context.annotation.Bean;
@@ -45,7 +46,10 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/exams/**",
+                    "/api/notifications/**",
+                    "/api/categories/**"
                 ).permitAll()
 
                 .anyRequest().authenticated()
@@ -65,7 +69,9 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-            List.of("http://localhost:5173")
+            List.of(
+                "http://localhost:5173"
+            )
         );
 
         configuration.setAllowedMethods(
