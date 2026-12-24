@@ -1,17 +1,24 @@
 
 const API_URL = `${import.meta.env.VITE_API_URL}/api/auth`;
 
-// Extract a readable error message from the backend
+// Extract readable error messages
 async function getErrorMessage(response, fallback) {
   const text = await response.text();
 
   try {
     const result = JSON.parse(text);
+
     return (
       result.message ||
       result.detail ||
       result.title ||
-      fallback
+      (result.status === 409
+        ? "User already exists. Please log in."
+        : result.status === 404
+        ? "User not registered. Please register first."
+        : result.status === 401
+        ? "Incorrect password. Please try again."
+        : fallback)
     );
   } catch {
     return text || fallback;
